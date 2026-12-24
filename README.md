@@ -8,8 +8,8 @@ Turns your TV on and off with your SteamOS PC, over the HDMI cable (HDMI-CEC).
 
 It first checks whether your PC, adapter and TV can do this, and tells you plainly if they cannot.
 
-> **Test version.** Turning the TV off and on and switching input have worked on one real PC and TV. Turning the TV on after
-> sleep is still being fixed.
+> Works on one real setup so far: a SteamOS PC with an AMD graphics card, a UGREEN DisplayPort to HDMI adapter and a Samsung TV.
+> Yours may differ, so run the built-in test.
 > See the [test report](docs/TEST_REPORT.md).
 
 ## What you need

@@ -76,7 +76,7 @@ checks SHA-256 over HTTPS. That detects a damaged download, but not a compromise
 ## Assumptions and things not verified
 
 - **The UGREEN DP134 passes CEC.** Confirmed by the owner's test on 24 December 2026, while the PC is awake.
-- **A reload restores CEC after sleep.** Expected from the kernel and `cecd` source. Not yet confirmed on the PC.
+- **A reload restores CEC after sleep.** Expected from the kernel and `cecd` source. The owner reported on 24 December 2026 that the version using it works.
 - **The Samsung UN65TU7000 answers power-status requests.** Unknown. If it does not, wake still retries, but is reported as unconfirmed.
 - **The mirror matches what SteamOS ships.** Version numbers agree (0.3.0), but Valve's own GitLab could not be reached from the build environment.
 - **`HdmiCec2` on SteamOS Manager.** Property names come from issue 2626, not from source. The app falls back to `HdmiCec1`.

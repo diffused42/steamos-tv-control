@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0
+
+First stable version. Same behaviour as 0.1.0rc2, which the owner reported working on a real SteamOS PC and Samsung TV.
+
 ## 0.1.0rc2
 
 Fixes two faults found in the first test on a real PC and TV.
