@@ -1,0 +1,6 @@
+-r requirements-build.in
+pytest
+pytest-timeout
+mypy
+ruff
+shellcheck-py

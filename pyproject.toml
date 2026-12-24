@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "steamos-tv-control"
+description = "Make a TV turn on, switch input and turn off with a SteamOS PC, over HDMI-CEC."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = ["jeepney>=0.9", "certifi", "PySide6-Essentials>=6.8"]
+dynamic = ["version"]
+
+[project.scripts]
+steamos-tv-control = "steamos_tv_control.__main__:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "steamos_tv_control.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+steamos_tv_control = ["assets/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+timeout = 90
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "SIM", "RUF"]
+# S103/S603: the app must mark its own files executable and run fixed SteamOS programs.
+# S110/SIM105/RUF001: style choices that do not apply here.
+ignore = ["S103", "S110", "S603", "SIM105", "RUF001"]
+
+[tool.ruff.lint.per-file-ignores]
+"packaging/*" = ["S607"]
+"tests/*" = ["S101", "S104", "S105", "S106", "S108", "S607", "S310"]
+
+[tool.mypy]
+strict = true
+files = ["src/steamos_tv_control"]
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["jeepney.*"]
+ignore_missing_imports = true
