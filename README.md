@@ -92,7 +92,8 @@ python -m pytest
 PYTHONPATH=src python -m steamos_tv_control --simulate good
 ```
 
-To release: set the version in `src/steamos_tv_control/__init__.py`, add a section to `CHANGELOG.md`, and push a matching tag such as `v0.1.0`.
+To release: set the version in `src/steamos_tv_control/__init__.py`, add a section to `CHANGELOG.md`, and merge to `main`. Then open
+**Actions > CI > Run workflow** on `main`, or push a matching tag such as `v0.1.0`.
 Nothing is published if any test fails.
 
 MIT licence.

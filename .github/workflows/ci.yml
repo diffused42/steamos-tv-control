@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+  workflow_dispatch: # the "Run workflow" button: test everything, then tag and publish
 
 permissions:
   contents: read
@@ -117,7 +118,9 @@ jobs:
 
   release:
     name: Publish the release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     needs: [test, build, packaged, clean]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -136,8 +139,10 @@ jobs:
       - name: The tag, the app and the changelog must agree
         id: version
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          grep -qx "__version__ = \"$version\"" src/steamos_tv_control/__init__.py
+          version=$(sed -n 's/^__version__ = "\([0-9a-z.]*\)"$/\1/p' src/steamos_tv_control/__init__.py)
+          test -n "$version"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
           (cd dist && sha256sum -c SHA256SUMS)
           awk -v v="$version" '$1=="##" {on=($2==v)} on && $1!="##"' CHANGELOG.md > notes.md
           grep -q '[a-z]' notes.md
@@ -148,4 +153,12 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           FLAG: ${{ steps.version.outputs.flag }}
-        run: gh release create "$GITHUB_REF_NAME" dist/SteamOS-TV-Control-x86_64.AppImage dist/SHA256SUMS --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md "$FLAG"
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          # Never reuse a version number for different code.
+          found=$(git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" | tail -n 1 | cut -f 1)
+          if [ -n "$found" ] && [ "$found" != "$GITHUB_SHA" ]; then
+            echo "$TAG already exists for other code. Raise the version first." >&2
+            exit 1
+          fi
+          gh release create "$TAG" dist/SteamOS-TV-Control-x86_64.AppImage dist/SHA256SUMS --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md "$FLAG"
