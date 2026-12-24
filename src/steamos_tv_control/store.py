@@ -54,6 +54,10 @@ class Paths:
         return self.data / "agent.log"
 
     @property
+    def app_log(self) -> Path:
+        return self.data / "app.log"
+
+    @property
     def install_record(self) -> Path:
         return self.data / "install.json"
 

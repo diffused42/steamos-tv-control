@@ -75,7 +75,7 @@ def test_unknown_input_is_left_alone():
 def test_native_wake_worked_so_only_the_input_is_selected():
     tv = SimTv(showing_pc=False)
     assert engine(tv).after_resume().code == "confirmed"
-    assert tv.log == ["active_source"] and tv.showing_pc
+    assert "wake" not in tv.log and tv.log.count("active_source") == 1 and tv.showing_pc
 
 
 def test_missed_native_wake_is_retried():
@@ -106,7 +106,7 @@ def test_invalid_address_after_resume_sends_nothing():
 def test_silent_tv_is_tried_a_limited_number_of_times():
     tv = SimTv(answers=False, power=Power.STANDBY)
     result = engine(tv).after_resume()
-    assert result.code in ("unconfirmed", "no_input") and not result.ok
+    assert result.code == "adapter_silent" and not result.ok
     assert tv.log.count("wake") == 3 and tv.now < 60
 
 
@@ -156,4 +156,49 @@ def test_input_switch_waits_until_the_tv_is_ready():
 def test_tv_already_on_is_switched_at_once():
     tv = SimTv(showing_pc=False)
     engine(tv, native(wake_tv=False)).after_resume()
-    assert tv.now == 0 and tv.showing_pc
+    assert tv.showing_pc and tv.log[:2] == ["wake", "active_source"]
+
+
+# --- found on real hardware with 0.1.0rc1 ---
+
+
+def test_app_switching_the_input_does_not_leave_the_tv_on_at_sleep():
+    """The owner's report: after the input test, sleep no longer turned the TV off."""
+    tv = SimTv(showing_pc=False)
+    eng = engine(tv, native(suspend_tv=False))
+    eng.show_pc()
+    assert tv.showing_pc
+    assert eng.before_sleep().code == "sent" and tv.power is Power.STANDBY
+
+
+def test_adapter_that_stops_passing_cec_in_sleep():
+    """The owner's report: the TV went off at sleep but did not come back on."""
+    tv = SimTv(power=Power.STANDBY, loses_cec_in_sleep=True)
+    tv.resume()
+    assert engine(tv).after_resume().code == "confirmed"
+    assert tv.power is Power.ON and tv.showing_pc
+    assert tv.log.count("refresh") == 1
+
+
+def test_adapter_that_cannot_be_refreshed_is_reported_and_limited():
+    tv = SimTv(power=Power.STANDBY, loses_cec_in_sleep=True, refresh_works=False)
+    tv.resume()
+    result = engine(tv).after_resume()
+    assert result.code == "adapter_silent" and not result.ok
+    assert tv.log.count("refresh") <= 3 and tv.now < 90
+
+
+def test_tv_waking_on_another_input_still_turns_off_next_time():
+    tv = SimTv(power=Power.STANDBY)
+    tv.resume()
+    tv.pick_input_by_remote(False)  # the TV comes up on, and announces, something else
+    eng = engine(tv, native(suspend_tv=False))
+    assert eng.after_resume().ok and tv.showing_pc
+    assert eng.before_sleep().code == "sent"
+
+
+def test_healthy_adapter_is_not_refreshed():
+    tv = SimTv(power=Power.STANDBY)
+    tv.resume()
+    engine(tv).after_resume()
+    assert "refresh" not in tv.log

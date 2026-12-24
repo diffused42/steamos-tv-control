@@ -8,7 +8,8 @@ Turns your TV on and off with your SteamOS PC, over the HDMI cable (HDMI-CEC).
 
 It first checks whether your PC, adapter and TV can do this, and tells you plainly if they cannot.
 
-> **Test version.** It has been tested in simulation only, not yet on a real PC and TV.
+> **Test version.** Turning the TV off and on and switching input have worked on one real PC and TV. Turning the TV on after
+> sleep is still being fixed.
 > See the [test report](docs/TEST_REPORT.md).
 
 ## What you need
@@ -65,6 +66,7 @@ Then delete the download.
 | No CEC adapter found | Turn the TV on, select the PC's input, and reseat the adapter in the graphics card. If it still fails, the adapter does not carry CEC. |
 | The TV does not answer | Turn on Anynet+ (HDMI-CEC). Unplug the TV from power for a minute. |
 | The TV stays on when the PC sleeps | Repeat the sleep test. If SteamOS's own command failed, **Set up** will offer the app's method. |
+| The TV does not turn on after sleep | Some DisplayPort adapters stop passing CEC during sleep. The app tries to reset them. If it still fails, save a report right after waking. |
 | The controller does not wake the PC | Check the BIOS settings above. Use the puck, not Bluetooth. |
 | The controller wakes the PC, then turns off | A [known SteamOS problem](https://github.com/ValveSoftware/SteamOS/issues/2906) on some PCs. This app cannot fix it. |
 | The TV turns on although you switched that off | A [known SteamOS problem](https://github.com/ValveSoftware/SteamOS/issues/2951). |

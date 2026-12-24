@@ -183,14 +183,19 @@ def real_engine(paths: Paths) -> EngineFactory:
     return make
 
 
-def main(paths: Paths) -> int:
-    paths.data.mkdir(parents=True, exist_ok=True)
-    handler = logging.handlers.RotatingFileHandler(paths.log, maxBytes=200_000, backupCount=1)
+def start_log(path: Path) -> None:
+    """Keep a small local log. Nothing is sent anywhere."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handler = logging.handlers.RotatingFileHandler(path, maxBytes=200_000, backupCount=1)
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",
         handlers=[handler, logging.StreamHandler()],
     )
+
+
+def main(paths: Paths) -> int:
+    start_log(paths.log)
     lock = Lock(paths.lock)
     lock.acquire(wait=True)
     log.info("Service started")

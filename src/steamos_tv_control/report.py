@@ -81,11 +81,12 @@ def build(
     for event in load_events(paths)[-20:]:
         when = dt.datetime.fromtimestamp(int(event.get("time", 0))).astimezone()
         out.append(f"{when:%Y-%m-%d %H:%M:%S} {event.get('event')}: {event.get('text')}")
-    out += ["", "SERVICE LOG (last 60 lines)"]
-    try:
-        out += paths.log.read_text("utf-8", "replace").splitlines()[-60:]
-    except OSError:
-        out.append("No log yet.")
+    for title, path in (("SERVICE LOG", paths.log), ("TV TEST LOG", paths.app_log)):
+        out += ["", f"{title} (last 80 lines)"]
+        try:
+            out += path.read_text("utf-8", "replace").splitlines()[-80:]
+        except OSError:
+            out.append("No log yet.")
     return scrub("\n".join(out) + "\n", names)
 
 

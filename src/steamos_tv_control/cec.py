@@ -69,6 +69,7 @@ class Backend(Protocol):
     def tv_wake(self) -> None: ...
     def text_view_on(self) -> None: ...
     def set_active_source(self) -> None: ...
+    def refresh(self, attempt: int = 1) -> None: ...
 
 
 def _translate(exc: BusError) -> CecError:
@@ -170,6 +171,25 @@ class CecdBackend:
 
     def set_active_source(self) -> None:
         self._call("SetActiveSource", "i", (-1,))
+
+    def refresh(self, attempt: int = 1) -> None:
+        """Make cecd give up its CEC address and claim it again.
+
+        That makes the kernel switch CEC off and on inside a DisplayPort adapter, which some
+        adapters need after sleep. cecd also works out afresh whether this PC is showing.
+        The gentle way comes first; a second attempt restarts the service.
+        """
+        if attempt > 1:
+            from .host import run_host
+
+            if run_host(["systemctl", "--user", "restart", "cecd.service"], 15).returncode:
+                raise CecError("SteamOS's CEC service did not restart")
+            return
+        try:
+            with Bus("SESSION", 5.0) as bus:
+                bus.call(CECD, f"{CECD_ROOT}/Daemon", f"{CECD}.Config1", "Reload")
+        except BusError as exc:
+            raise _translate(exc) from exc
 
 
 # --- Read-only look at the kernel's CEC devices, used only for diagnosis -------------------

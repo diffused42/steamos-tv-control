@@ -1,17 +1,35 @@
-# Test report: 0.1.0rc1
+# Test report: 0.1.0rc2
 
 ## In one line
 
-The software passes its tests in simulation. **Nothing has been tested on a real SteamOS PC, adapter, TV or controller.**
+0.1.0rc1 partly worked on the owner's PC and TV. **0.1.0rc2 fixes the two faults found there, but has only been tested in
+simulation.**
 
 ## Tested on real hardware
 
-Nothing yet. The [hardware checklist](HARDWARE_CHECKLIST.md) is for the owner to fill in.
+Reported by the owner on 24 December 2026, with 0.1.0rc1, a UGREEN DisplayPort to HDMI adapter and a Samsung TV:
+
+| Test | Result |
+|---|---|
+| TV off and on by direct command | Worked, so the adapter passes CEC |
+| Switch the TV to the PC | Worked |
+| TV off when the PC sleeps | Failed after the input test. Worked after a restart without that test |
+| TV on when the PC wakes | Failed |
+
+**Cause of the first fault** (matches the test above and `cecd`'s source): `cecd` learns which input is showing only from the TV's
+messages, so it missed the app's own switch and left the TV on.
+
+**Likely cause of the second** (not proven on this PC): the adapter loses its CEC state in sleep while Linux believes it is still set.
+A kernel report describes this with a UGREEN adapter, a Radeon RX 9070 XT and a Samsung TV:
+https://ratatoskr.run/dri-devel/2026/09/17532352/t
+
+The [hardware checklist](HARDWARE_CHECKLIST.md) is still open.
 
 ## Tested with stand-ins
 
 | What | How |
 |---|---|
+| An adapter that stops passing CEC in sleep, and an input switch that SteamOS misses | Simulated, and through the real service on a private D-Bus. The earlier code fails these tests |
 | Missing device, silent TV, invalid address after resume, slow adapter, permission denied | Simulated TV and adapter |
 | TV off before sleep, retries after resume, 10 sleep and wake cycles, shutdown, restart, sleeping again during a retry, a hung SteamOS service | The real service process on a private D-Bus, with stand-ins for logind, `cecd` and SteamOS Manager |
 | SteamOS's setting resetting itself (issue 2916) | Stand-in that behaves as the issue describes |
@@ -31,11 +49,11 @@ Nothing yet. The [hardware checklist](HARDWARE_CHECKLIST.md) is for the owner to
 ## Not tested
 
 - SteamOS itself, including Game Mode, its password window, and its own CEC service and settings
-- Whether the UGREEN DP134 passes CEC, and how the Samsung UN65TU7000 behaves
-- Waking the PC with the controller
+- Whether resetting the adapter through `cecd` restores CEC after sleep on this PC
+- The installed background service on a real PC
 - Whether SteamOS updates keep the wake rule
 - Whether Steam's power menu announces shutdown and restart in the way the service expects
-- An update from one published version to another, since this is the first
+- An update from one published version to another
 
 ## Review pass
 

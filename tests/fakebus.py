@@ -216,7 +216,7 @@ class FakeCecd(Service):
         return {
             "PhysicalAddress": ("q", phys),
             "LogicalAddresses": ("ay", bytes(logical)),
-            "Active": ("b", tv.showing_pc),
+            "Active": ("b", bool(tv.is_active())),
         }
 
     def _handle(self, path, interface, member, body):
@@ -227,6 +227,9 @@ class FakeCecd(Service):
             return "a{oa{sa{sv}}}", (objects,)
         if member == "GetAll" and body[0].endswith("Config1"):
             return "a{sv}", ({k: ("b", v) for k, v in self.config.items()},)
+        if member == "Reload" and interface.endswith("Config1"):
+            tv.refresh()
+            return None, ()
         if member == "Get":
             props = self._props() or {}
             return "v", (props[body[1]],)
