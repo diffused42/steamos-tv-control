@@ -24,6 +24,9 @@ commit `6dfd14b`), an older `steamos-manager` mirror, and SteamOS issues 2553, 2
 3. **On resume the app backs up `cecd`.** It waits for a valid physical and logical address, gives the native wake
    time to work, asks the TV for its power state, and retries at most three times. Once the TV reports that it is on, the app
    selects the PC's input once and stops, so it cannot fight someone who changes input later.
+   If nothing answers after sleep, it asks `cecd` to reload. `cecd` then drops and reclaims its CEC address, which makes the
+   kernel switch CEC off and on in the adapter (`cec_adap_enable` in `cec-adap.c`). A later try restarts `cecd`. The same
+   reload is used after an input switch that `cecd` did not notice.
 4. **On shutdown the app sends Standby** only for a power-off, only if `cecd` says the PC is the active source.
    Reboot, or a shutdown whose type is unknown, leaves the TV alone.
 5. **The background service is a systemd *user* service** in the home folder. It needs no admin rights, and SteamOS
@@ -72,7 +75,8 @@ checks SHA-256 over HTTPS. That detects a damaged download, but not a compromise
 
 ## Assumptions and things not verified
 
-- **The UGREEN DP134 passes CEC.** Unknown. UGREEN's listing says no. Only the test on the PC decides it.
+- **The UGREEN DP134 passes CEC.** Confirmed by the owner's test on 24 December 2026, while the PC is awake.
+- **A reload restores CEC after sleep.** Expected from the kernel and `cecd` source. Not yet confirmed on the PC.
 - **The Samsung UN65TU7000 answers power-status requests.** Unknown. If it does not, wake still retries, but is reported as unconfirmed.
 - **The mirror matches what SteamOS ships.** Version numbers agree (0.3.0), but Valve's own GitLab could not be reached from the build environment.
 - **`HdmiCec2` on SteamOS Manager.** Property names come from issue 2626, not from source. The app falls back to `HdmiCec1`.

@@ -84,6 +84,10 @@ def main(argv: list[str] | None = None) -> int:
         print("Start this app as your normal user, not with sudo.", file=sys.stderr)
         if not args.simulate:
             return 2
+    if not args.simulate:
+        from .agent import start_log
+
+        start_log(paths.app_log)
     from PySide6.QtWidgets import QApplication
 
     from .ui.window import Window, start

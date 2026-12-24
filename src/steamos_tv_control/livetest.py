@@ -7,7 +7,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from .agent import LOGIND, LOGIND_IFACE, LOGIND_PATH, EngineFactory, Lock, Watcher
+from .agent import LOGIND, LOGIND_IFACE, LOGIND_PATH, EngineFactory, Lock, Watcher, file_sink
 from .bus import Bus, BusError, release_inhibitor, take_inhibitor
 from .cec import Backend, CecError
 from .engine import Outcome, failed
@@ -65,7 +65,7 @@ class LiveTest:
             tell("Turning the TV on")
             self.backend.tv_wake()
             self.sleep(4)
-            self.backend.set_active_source()
+            self.make_engine(lambda: False).show_pc()
             self.sleep(4)
         except CecError as exc:
             return StepResult(False, f"A command failed: {exc}")
@@ -80,7 +80,7 @@ class LiveTest:
         self.sleep(wait)
         tell("Switching the TV to the PC")
         try:
-            self.backend.set_active_source()
+            self.make_engine(lambda: False).show_pc()
             self.sleep(4)
         except CecError as exc:
             return StepResult(False, f"The command failed: {exc}")
@@ -97,7 +97,13 @@ class LiveTest:
         errors: list[BaseException] = []
         try:
             if own:
-                watcher = Watcher(self.make_engine, lambda e, o: events.append((e, o)))
+                save = file_sink(self.paths)
+
+                def sink(event: str, outcome: Outcome) -> None:
+                    events.append((event, outcome))
+                    save(event, outcome)
+
+                watcher = Watcher(self.make_engine, sink)
                 active = watcher
 
                 def work() -> None:

@@ -100,7 +100,8 @@ def test_full_cycle_with_slow_adapter(world):
     tv.resume()
     world.logind.wake()
     assert world.event("wake")["code"] == "confirmed"
-    assert world.journal == ["standby", "suspended", "resumed", "wake", "active_source"]
+    sent = [entry for entry in world.journal if entry != "refresh"]
+    assert sent == ["standby", "suspended", "resumed", "wake", "active_source"]
     assert tv.power is Power.ON and tv.showing_pc
     world.logind.wait_held()  # ready for the next sleep
 
@@ -234,3 +235,24 @@ def test_refused_setting_does_not_crash(world):
     original = world.manager.handle
     world.manager.handle = lambda p, i, m, b: refuse() if m == "Set" else original(p, i, m, b)
     assert SteamOsNative().write(True, True).suspend_tv is False
+
+
+def test_input_test_then_sleep_then_wake_like_the_owner_did(world):
+    """Both faults found on real hardware, through the real service interfaces."""
+    tv = SimTv(turn_on_seconds=0.2, loses_cec_in_sleep=True)
+    world.cecd(tv, suspend_tv=False, wake_tv=False)
+    test = LiveTest(CecdBackend(), world.paths, real_engine(world.paths), sleep_timeout=40)
+    tv.pick_input_by_remote(False)
+    assert test.run_input(lambda _: None, wait=0.1).ok
+    assert tv.showing_pc and tv.is_active()
+    original = world.logind.wake
+
+    def wake() -> None:
+        tv.resume()
+        original()
+
+    world.logind.wake = wake
+    result = test.run_sleep(lambda _: None)
+    assert (result.sleep_handler, result.wake_outcome) == ("sent", "confirmed"), result.text
+    assert tv.power is Power.ON
+    assert [e["event"] for e in load_events(world.paths)] == ["sleep", "wake"]

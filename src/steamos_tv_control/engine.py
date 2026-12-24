@@ -7,7 +7,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .cec import Backend, CecError, Denied, NoReply, Power, valid_phys
+from .cec import Backend, CecError, Denied, NoReply, Power, format_phys, valid_phys
 from .native import Native
 
 log = logging.getLogger("steamos-tv-control")
@@ -23,6 +23,9 @@ class Policy:
     attempts: int = 3
     attempt_wait: float = 5.0  # seconds to wait for the TV after each attempt
     settle: float = 2.0  # a TV that has just come on may ignore an input switch at first
+    notice: float = 1.0  # time for the TV to announce an input switch
+    refresh_pause: float = 1.0
+    refresh_wait: float = 8.0
     poll: float = 0.5
 
 
@@ -44,6 +47,11 @@ ON_CONFIRMED = Outcome("confirmed", "The TV reports that it is on.", True)
 ON_UNCONFIRMED = Outcome("unconfirmed", "Told the TV to turn on, but it did not answer.", False)
 ON_STILL_OFF = Outcome("still_off", "The TV still reports that it is off.", False)
 ON_NO_ADAPTER = Outcome("no_adapter", "The CEC adapter did not come back after resume.", False)
+ON_SILENT = Outcome(
+    "adapter_silent",
+    "Nothing answered over CEC after sleep, even after resetting the adapter.",
+    False,
+)
 ON_CANCELLED = Outcome("cancelled", "Stopped because the PC is going to sleep again.", True)
 DENIED = Outcome("denied", "Not allowed to use CEC.", False)
 
@@ -146,7 +154,11 @@ class Engine:
         if not self._wait_until(self._adapter_ready, self.policy.adapter_wait):
             return ON_CANCELLED if self._cancelled() else ON_NO_ADAPTER
         was_on = self._tv_on()
-        if self.native.read(quick=True).wake_tv:
+        native_wakes = self.native.read(quick=True).wake_tv
+        log.info("After resume: %s. SteamOS wakes the TV: %s", self._describe(), native_wakes)
+        if was_on and not native_wakes:
+            self._try(self.backend.tv_wake)  # in case the TV only claims to be on
+        elif native_wakes and self._reachable():
             self._wait_until(self._tv_on, self.policy.native_grace)
         attempt = 0
         while not self._cancelled():
@@ -160,27 +172,73 @@ class Engine:
                 break
             attempt += 1
             log.info("Turning the TV on, attempt %d of %d", attempt, self.policy.attempts)
-            try:
-                self.backend.tv_wake()
-                if attempt > 1:
-                    self.backend.text_view_on()  # some TVs react only to this one
-            except Denied:
-                raise
-            except CecError as exc:
-                log.info("Wake command failed: %s", exc)
+            if not self._reachable():
+                self._refresh(attempt)
+            self._try(self.backend.tv_wake)
+            if attempt > 1:
+                self._try(self.backend.text_view_on)  # some TVs react only to this one
             self._wait_until(self._tv_on, self.policy.attempt_wait)
+            log.info("After attempt %d: %s", attempt, self._describe())
         if self._cancelled():
             return ON_CANCELLED
-        if self._power() is None:
-            self._select_input()
-            return ON_UNCONFIRMED
-        return ON_STILL_OFF
+        if self._power() is not None:
+            return ON_STILL_OFF
+        if not self._reachable():
+            return ON_SILENT
+        self._select_input()
+        return ON_UNCONFIRMED
+
+    def _try(self, command: Callable[[], None]) -> None:
+        try:
+            command()
+        except Denied:
+            raise
+        except CecError as exc:
+            log.info("Command failed: %s", exc)
+
+    def _reachable(self) -> bool:
+        try:
+            return self.backend.tv_present()
+        except Denied:
+            raise
+        except CecError:
+            return False
+
+    def _refresh(self, attempt: int = 1) -> None:
+        log.info("Resetting the CEC adapter, try %d", attempt)
+        self._try(lambda: self.backend.refresh(attempt))
+        self._sleep(self.policy.refresh_pause)
+        self._wait_until(self._adapter_ready, self.policy.refresh_wait)
+        log.info("After the reset: %s", self._describe())
+
+    def _describe(self) -> str:
+        """The adapter's and TV's state in one line, for the report."""
+        try:
+            phys, logical = self.backend.physical_address(), self.backend.logical_addresses()
+        except CecError as exc:
+            return f"adapter not available ({exc})"
+        power = self._power()
+        return (
+            f"address {format_phys(phys)}, device {logical}, "
+            f"TV {'answers' if self._reachable() else 'does not answer'}, "
+            f"TV power {power.name if power is not None else 'not reported'}"
+        )
+
+    def show_pc(self) -> None:
+        """Switch the TV to this PC, and make sure SteamOS knows that it did."""
+        self.backend.set_active_source()
+        self._sleep(self.policy.notice)
+        if self.backend.is_active() is False:
+            # cecd notices only what the TV announces. Left like this, it would believe that
+            # something else is showing and leave the TV on at the next sleep.
+            log.info("SteamOS still believes that another input is showing")
+            self._refresh()
 
     def _select_input(self) -> Outcome:
         """Select this PC's input once. Sending it repeatedly could fight the viewer."""
         for _ in range(2):
             try:
-                self.backend.set_active_source()
+                self.show_pc()
                 return ON_CONFIRMED
             except NoReply as exc:
                 log.info("Input switch was not acknowledged: %s", exc)

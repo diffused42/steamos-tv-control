@@ -19,6 +19,7 @@ SCENARIOS = {
     "native-off": "SteamOS's TV options are off and controller wake is disabled",
     "slow": "The adapter takes 8 seconds to return after sleep",
     "no-adapter": "No CEC adapter",
+    "loses-cec": "The adapter stops passing CEC after sleep",
     "silent": "The TV does not answer",
     "bad-address": "The adapter has no valid address",
     "denied": "The user may not use CEC",
@@ -42,10 +43,15 @@ class SimTv:
     wakes_ignored: int = 0  # how many wake commands are lost before one works
     ready_after: float = 0.0  # adapter returns this long after resume
     address_after: float = 0.0  # valid address appears this long after resume
+    announces: bool = False  # the TV tells others when an app changes the input
+    loses_cec_in_sleep: bool = False  # like UGREEN adapters: looks fine, but passes nothing
+    refresh_works: bool = True
+    believed: bool | None = None  # what cecd thinks is showing, once it differs from the truth
     now: float = 0.0
     log: list[str] = field(default_factory=list)
     _resumed: float = 0.0
     _on_at: float | None = None
+    _dead: bool = False
 
     def sleep(self, seconds: float) -> None:
         self.now += seconds
@@ -57,6 +63,11 @@ class SimTv:
 
     def resume(self) -> None:
         self._resumed = self.now
+        self._dead = self.loses_cec_in_sleep
+        self.believed = True  # cecd assumes this on every resume
+
+    def pick_input_by_remote(self, pc: bool) -> None:
+        self.showing_pc, self.believed = pc, None
 
     def _check(self) -> None:
         if self.denied:
@@ -67,7 +78,7 @@ class SimTv:
     def _send(self, name: str) -> None:
         self._check()
         self.log.append(name)
-        if not self.answers:
+        if not self.answers or self._dead:
             raise NoReply("TxError.Nack")
 
     # Backend protocol
@@ -81,15 +92,15 @@ class SimTv:
 
     def is_active(self) -> bool | None:
         self._check()
-        return self.showing_pc
+        return self.showing_pc if self.believed is None else self.believed
 
     def tv_present(self) -> bool:
         self._check()
-        return self.answers
+        return self.answers and not self._dead
 
     def tv_power(self) -> Power | None:
         self._check()
-        return self.power if self.answers and self.reports_power else None
+        return self.power if self.tv_present() and self.reports_power else None
 
     def tv_name(self) -> str | None:
         self._check()
@@ -109,8 +120,19 @@ class SimTv:
 
     def set_active_source(self) -> None:
         self._send("active_source")
-        if self.reacts and self.power is Power.ON:
+        if self.reacts and self.power is Power.ON and not self.showing_pc:
+            # Sending this does not update cecd's own idea; only a message from the TV does.
+            self.believed = True if self.announces else bool(self.believed)
             self.showing_pc = True
+
+    def refresh(self, attempt: int = 1) -> None:
+        """cecd drops and reclaims its address, and then assumes the PC is showing."""
+        if not self.device:
+            raise NoDevice("no adapter")
+        self.log.append("refresh")
+        if self.refresh_works:
+            self._dead = False
+        self.believed = True
 
     def _try_on(self) -> None:
         if self.wakes_ignored > 0:
@@ -306,6 +328,8 @@ def scenario(name: str, root: Path) -> SimWorld:
     elif name == "no-adapter":
         tv.device = False
         (root / "dev/cec0").unlink()
+    elif name == "loses-cec":
+        tv.loses_cec_in_sleep = True
     elif name == "silent":
         tv.answers = False
     elif name == "bad-address":
