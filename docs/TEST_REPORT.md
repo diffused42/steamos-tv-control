@@ -1,9 +1,9 @@
-# Test report: 0.1.0rc2
+# Test report: 0.1.0
 
 ## In one line
 
-0.1.0rc1 partly worked on the owner's PC and TV. **0.1.0rc2 fixes the two faults found there, but has only been tested in
-simulation.**
+0.1.0rc2 fixed the two faults found in 0.1.0rc1, and the owner reported that it works on the real PC and TV. 0.1.0 changes only the
+version number and documents.
 
 ## Tested on real hardware
 
@@ -16,14 +16,17 @@ Reported by the owner on 24 December 2026, with 0.1.0rc1, a UGREEN DisplayPort t
 | TV off when the PC sleeps | Failed after the input test. Worked after a restart without that test |
 | TV on when the PC wakes | Failed |
 
+With 0.1.0rc2, later the same day, the owner reported "Works perfect now" and then approved it as stable. The results of the
+individual [checklist](HARDWARE_CHECKLIST.md) items were not reported, so these are not confirmed here: ten cycles in a row, a sleep
+of over an hour, restart, shutdown, revert, and a SteamOS update.
+
 **Cause of the first fault** (matches the test above and `cecd`'s source): `cecd` learns which input is showing only from the TV's
 messages, so it missed the app's own switch and left the TV on.
 
-**Likely cause of the second** (not proven on this PC): the adapter loses its CEC state in sleep while Linux believes it is still set.
+**Likely cause of the second** (supported by the fix working, but not measured on this PC): the adapter loses its CEC state in sleep while Linux believes it is still set.
 A kernel report describes this with a UGREEN adapter, a Radeon RX 9070 XT and a Samsung TV:
 https://ratatoskr.run/dri-devel/2026/09/17532352/t
 
-The [hardware checklist](HARDWARE_CHECKLIST.md) is still open.
 
 ## Tested with stand-ins
 
@@ -48,9 +51,8 @@ The [hardware checklist](HARDWARE_CHECKLIST.md) is still open.
 
 ## Not tested
 
-- SteamOS itself, including Game Mode, its password window, and its own CEC service and settings
-- Whether resetting the adapter through `cecd` restores CEC after sleep on this PC
-- The installed background service on a real PC
+- Game Mode and the password window on SteamOS
+- The checklist items listed above as not confirmed
 - Whether SteamOS updates keep the wake rule
 - Whether Steam's power menu announces shutdown and restart in the way the service expects
 - An update from one published version to another
